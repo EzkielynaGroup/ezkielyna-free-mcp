@@ -28,14 +28,14 @@ Example (in Claude Code): *"Ask qwen3-235b:free and gpt-oss-120b:free to write a
 ## Who can use it (read this first)
 
 1. **Your account must have topped up at least $3 in total** on Ezkielyna. Accounts that never topped up cannot use Free Models. Bonuses, gacha and referral credit do not count. Buy API Credit at [ezkielyna.store/beli-api-key](https://ezkielyna.store/beli-api-key?utm_source=github&utm_medium=readme&utm_campaign=ezkielyna-free-mcp) (QRIS/DANA/GoPay/USDT) and redeem it under **Wallet** at [api.ezkielyna.store](https://api.ezkielyna.store).
-2. **Create a key in the "Free Models" group** at [api.ezkielyna.store](https://api.ezkielyna.store) → **API Keys**. A key in another group (Standard, Auto, Premium...) cannot call `:free` models.
+2. **Create a key in the "Free Models" group with unlimited quota** at [api.ezkielyna.store](https://api.ezkielyna.store) → **API Keys**. Usage stays free; a key with its own quota limit stops when that limit reaches 0. A key in another group (Standard, Auto, Premium...) cannot call `:free` models.
 3. **Limits:**
    - 30M tokens per account per day (input + output), reset at 00:00 WIB;
    - a shared budget of 5B tokens per month for all users together, reset on the 1st (when it runs out, Free Models pause until the reset);
    - a per-minute request limit.
 4. **Node.js 18+** (`node -v`). Get the LTS from [nodejs.org](https://nodejs.org).
 
-`list_free_models` works without a key, so you can look first. The live quota is shown in the console at [api.ezkielyna.store/wallet#free-models](https://api.ezkielyna.store/wallet#free-models).
+`list_free_models` works without a key, so you can look first. The live quota is shown in the console at [api.ezkielyna.store/wallet#free-models](https://api.ezkielyna.store/wallet#free-models). If the quota service does not accept API keys yet, `free_quota` shows the limits, this session's usage and that link instead of a number.
 
 ## Tools
 
@@ -177,7 +177,7 @@ Contoh (di Claude Code): *"Minta qwen3-235b:free dan gpt-oss-120b:free menulis d
 ### Siapa yang bisa memakai
 
 1. **Akun yang pernah top up minimal $3 (total).** Akun yang belum pernah top up tidak bisa memakai Free Models. Bonus, gacha, dan komisi referral tidak dihitung. Beli API Credit di [ezkielyna.store/beli-api-key](https://ezkielyna.store/beli-api-key?utm_source=github&utm_medium=readme&utm_campaign=ezkielyna-free-mcp) (QRIS/DANA/GoPay/USDT), tukarkan di menu **Wallet** di [api.ezkielyna.store](https://api.ezkielyna.store).
-2. **Buat key grup "Free Models"** di menu **API Keys**. Key grup lain (Standard, Auto, Premium...) tidak bisa memanggil model `:free`.
+2. **Buat key grup "Free Models" dengan kuota tanpa batas (unlimited)** di menu **API Keys**. Pemakaian tetap gratis; key dengan batas kuota sendiri akan berhenti saat batas itu habis. Key grup lain (Standard, Auto, Premium...) tidak bisa memanggil model `:free`.
 3. **Batas:**
    - 30 juta token per akun per hari (input + output), reset 00:00 WIB;
    - anggaran bersama 5 miliar token per bulan untuk semua pengguna, reset tanggal 1 (jika habis, Free Models berhenti sampai reset);

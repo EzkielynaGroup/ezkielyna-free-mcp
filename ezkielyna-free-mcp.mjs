@@ -81,8 +81,10 @@ function scrub(text) {
 class ToolError extends Error {}
 class GatewayError extends ToolError {} // the gateway answered with an error: the request was refused
 
-const KEY_HOWTO = `Buat key baru dengan grup "Free Models" di ${DASHBOARD_URL} (menu API Keys). Syarat: akun pernah top up minimal $${MIN_TOPUP_USD}. `
-  + `/ Create a key in the "Free Models" group at ${DASHBOARD_URL} (API Keys). Requires an account that has topped up at least $${MIN_TOPUP_USD} in total.`;
+const KEY_HOWTO = `Buat key baru dengan grup "Free Models" dan kuota tanpa batas (unlimited) di ${DASHBOARD_URL} (menu API Keys). Syarat: akun pernah top up minimal $${MIN_TOPUP_USD}. `
+  + `/ Create a key in the "Free Models" group with unlimited quota at ${DASHBOARD_URL} (API Keys). Requires an account that has topped up at least $${MIN_TOPUP_USD} in total.`;
+const UNLIMITED_HINT = 'Key ini punya batas kuota sendiri yang sudah habis. Untuk Free Models, edit key dan pilih kuota tanpa batas (unlimited); pemakaian tetap gratis. '
+  + '/ This key has its own quota limit and it is used up. For Free Models, edit the key and set unlimited quota; usage stays free.';
 const NO_KEY = `EZKIELYNA_API_KEY belum diisi di konfigurasi MCP / is not set in the MCP config. ${KEY_HOWTO} Top up: ${TOPUP_URL}`;
 
 // ---------- tools ----------
@@ -367,16 +369,29 @@ function bucket(o) {
   return { used, limit, remaining, reset: typeof reset === 'string' || typeof reset === 'number' ? String(reset) : '', paused: o.paused === true || o.exhausted === true };
 }
 
+// Accepts the console endpoint's flat shape (today_tokens, day_cap, month_tokens, month_cap, global_open, reset_day,
+// reset_month as epoch seconds, paid_usd, min_usd, keys_paused) and nested daily/global buckets.
 function parseQuota(raw) {
   const v = raw && typeof raw === 'object' && raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data) ? raw.data : raw;
   if (!v || typeof v !== 'object') return null;
-  const daily = bucket(v.daily || v.today || v.day || v.account);
-  const global = bucket(v.global || v.monthly || v.month || v.budget);
+  const daily = bucket(v.daily || v.today || v.day || v.account)
+    || bucket({ used: v.today_tokens, limit: v.day_cap, reset: v.reset_day });
+  const global = bucket(v.global || v.monthly || v.month || v.budget)
+    || bucket({ used: v.month_tokens, limit: v.month_cap, reset: v.reset_month, paused: v.global_open === false });
   if (!daily && !global) return null;
   const eligible = typeof v.eligible === 'boolean' ? v.eligible : (typeof v.access === 'boolean' ? v.access : undefined);
-  const topup = num(v.topup_total_usd, v.topup_usd, v.total_topup_usd);
-  const minTopup = num(v.min_topup_usd, v.required_topup_usd) ?? MIN_TOPUP_USD;
-  return { daily, global, eligible, topup, minTopup };
+  const topup = num(v.paid_usd, v.topup_total_usd, v.topup_usd, v.total_topup_usd);
+  const minTopup = num(v.min_usd, v.min_topup_usd, v.required_topup_usd) ?? MIN_TOPUP_USD;
+  const keysPaused = num(v.keys_paused);
+  return { daily, global, eligible, topup, minTopup, keysPaused };
+}
+
+// Epoch seconds (or milliseconds) become a WIB time; other strings are shown as they are.
+function fmtReset(r) {
+  const n = Number(r);
+  if (r === '' || !Number.isFinite(n) || n <= 0) return String(r);
+  const ms = n < 1e12 ? n * 1000 : n;
+  return new Date(ms + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ') + ' WIB';
 }
 
 async function freeQuota() {
@@ -391,8 +406,9 @@ async function freeQuota() {
         ? `- Akses / Access: aktif / active${q.topup !== undefined ? ` (total top up $${q.topup})` : ''}`
         : `- Akses / Access: BELUM / NOT YET: butuh top up minimal $${q.minTopup}${q.topup !== undefined ? ` (sekarang / now $${q.topup})` : ''}. Top up: ${TOPUP_URL}`);
     }
-    if (q.daily) lines.push(`- Hari ini / Today: ${fmtBucket(q.daily, DAILY_LIMIT)}${q.daily.reset ? `, reset ${q.daily.reset}` : ', reset 00:00 WIB'}`);
-    if (q.global) lines.push(`- Anggaran bersama bulan ini / Shared monthly budget: ${fmtBucket(q.global, GLOBAL_LIMIT)}${q.global.reset ? `, reset ${q.global.reset}` : ', reset tanggal 1 / on the 1st'}`
+    if (q.daily) lines.push(`- Hari ini / Today: ${fmtBucket(q.daily, DAILY_LIMIT)}${q.daily.reset ? `, reset ${fmtReset(q.daily.reset)}` : ', reset 00:00 WIB'}`);
+    if (q.keysPaused) lines.push(`- Key Free Models yang sedang dijeda / Free Models keys paused now: ${q.keysPaused} (aktif lagi setelah reset atau top up / back after the reset or a top-up)`);
+    if (q.global) lines.push(`- Anggaran bersama bulan ini / Shared monthly budget: ${fmtBucket(q.global, GLOBAL_LIMIT)}${q.global.reset ? `, reset ${fmtReset(q.global.reset)}` : ', reset tanggal 1 / on the 1st'}`
       + (q.global.paused ? ' (HABIS: Free Models berhenti sampai reset / used up: paused until the reset)' : ''));
   } else {
     if ((got.status === 401 || got.status === 403) && await keyRefused()) {
@@ -501,6 +517,7 @@ function friendlyError(status, body) {
         : /top ?up|\$ ?3/.test(all) ? `Free Models butuh total top up minimal $${MIN_TOPUP_USD}: ${TOPUP_URL} / Free Models need at least $${MIN_TOPUP_USD} topped up in total.`
           : `Cek dengan free_quota atau ${FREE_PAGE_URL}. / Check free_quota.`);
   }
+  if (/token quota|remain quota|额度已用尽|额度不足/.test(all)) return `${UNLIMITED_HINT}${tail}`;
   if (status === 401) {
     return `Key ditolak (401). Penyebab: key salah/nonaktif, ATAU key Free Models sedang dinonaktifkan karena kuota harian ${fmtTokens(DAILY_LIMIT)} token habis (aktif lagi 00:00 WIB), `
       + `atau akun belum pernah top up $${MIN_TOPUP_USD}. Jalankan free_quota. / Key refused: wrong or inactive key, or the Free Models key is paused because today's quota is used up `
@@ -527,8 +544,9 @@ function friendlyError(status, body) {
       + `Jika tetap terjadi, hubungi support lewat console. / The gateway asked for balance: Free Models should be free for accounts with $${MIN_TOPUP_USD} topped up; check the key group.${tail}`;
   }
   if (status === 413) return 'Prompt terlalu besar untuk gateway. Persingkat. / The prompt is too large for the gateway: shorten it.';
+  // A key of another group asking for a :free model gets 503/404 model_not_found: all six exist, so the group is the cause.
   if (status === 404 || /model_not_found|not found|不存在/.test(all)) {
-    return `Model ini belum tersedia di gateway. Jalankan list_free_models. / This model is not available on the gateway yet: run list_free_models.${tail}`;
+    return `Model :free tidak tersedia untuk key ini: kemungkinan besar key bukan grup "Free Models". ${KEY_HOWTO}${tail}`;
   }
   if (status >= 500) return `Model gratis sedang sibuk atau gangguan. Tunggu sebentar lalu coba lagi, atau pilih model :free lain. / The free model is busy or failing: retry later or pick another :free model.${tail}`;
   if (status === 400) return `Permintaan ditolak / Request rejected${detail ? `: ${detail}` : ''}.`;

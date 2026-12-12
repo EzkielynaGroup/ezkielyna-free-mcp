@@ -14,6 +14,9 @@ const GOOD_KEY = 'sk-' + 'test-free-key-0001';
 const PAID_GROUP_KEY = 'sk-' + 'test-paid-group-0002'; // a key in another group: :free models are refused
 const PAUSED_KEY = 'sk-' + 'test-paused-0003'; // the quota gate disabled this key (401)
 const SHAPE_KEY = 'sk-' + 'test-other-shape-0004'; // quota endpoint answers in the alternative field names
+const FLAT_KEY = 'sk-' + 'test-flat-shape-0005'; // quota endpoint answers like the live console backend (flat fields)
+const NOTFOUND_KEY = 'sk-' + 'test-model-not-found-0006'; // another group: 503 model_not_found
+const LIMITED_KEY = 'sk-' + 'test-limited-quota-0007'; // a key with its own quota limit, used up
 const FREE_IDS = ['gpt-oss-120b:free', 'gpt-oss-20b:free', 'qwen3-235b:free', 'nemotron-3-super-120b:free', 'nemotron-3-nano-30b:free', 'gemma-4-e2b:free'];
 
 let gw;
@@ -39,9 +42,13 @@ before(async () => {
     seen.push(rec);
     const key = (req.headers.authorization || '').replace(/^Bearer /, '');
     if (key === PAUSED_KEY) return json(res, 401, { error: { message: 'token is disabled', type: 'new_api_error' } });
-    if (![GOOD_KEY, PAID_GROUP_KEY, SHAPE_KEY].includes(key)) return json(res, 401, { error: { message: `invalid token ${key}` } });
+    if (![GOOD_KEY, PAID_GROUP_KEY, SHAPE_KEY, FLAT_KEY, NOTFOUND_KEY, LIMITED_KEY].includes(key)) return json(res, 401, { error: { message: `invalid token ${key}` } });
     if (req.url === '/ezk-account/free') {
       if (key === PAID_GROUP_KEY) return json(res, 404, { error: 'not found' });
+      if (key === FLAT_KEY) {
+        return json(res, 200, { ok: true, uid: 7, group: 'freemodel', eligible: true, paid_usd: 12.5, min_usd: 3, admin: false, today_tokens: 3000000, day_cap: 30000000,
+          month_tokens: 250000000, month_cap: 5000000000, global_open: true, reset_day: 1797094800, reset_month: 1798736400, now: 1797064800, keys: 2, keys_paused: 0 });
+      }
       if (key === SHAPE_KEY) {
         return json(res, 200, { success: true, data: { access: false, total_topup_usd: '1.5', today: { used_tokens: 0, limit_tokens: 30000000 }, monthly: { tokens_used: 4990000000, quota: 5000000000, exhausted: true } } });
       }
@@ -60,6 +67,8 @@ before(async () => {
       rec.json = JSON.parse(body);
       const { model } = rec.json;
       if (key === PAID_GROUP_KEY) return json(res, 503, { error: { message: `no available channel for model ${model} under group default`, type: 'new_api_error' } });
+      if (key === NOTFOUND_KEY) return json(res, 503, { error: { message: 'model not available', code: 'model_not_found' } });
+      if (key === LIMITED_KEY) return json(res, 403, { error: { message: 'token quota is not enough, token remain quota: 0, need quota: 3000' } });
       active++;
       maxActive = Math.max(maxActive, active);
       await new Promise(r => setTimeout(r, 150));
@@ -282,6 +291,12 @@ test('gateway errors become clear Free Models messages; refused calls give the s
   const o = await other.call('ask_free', { prompt: 'x' });
   assert.match(textOf(o), /bukan grup "Free Models".*API Keys/s);
   await other.stop();
+  const nf = await initialized({ EZKIELYNA_API_KEY: NOTFOUND_KEY });
+  assert.match(textOf(await nf.call('ask_free', { prompt: 'x' })), /bukan grup "Free Models".*unlimited quota/s);
+  await nf.stop();
+  const lim = await initialized({ EZKIELYNA_API_KEY: LIMITED_KEY });
+  assert.match(textOf(await lim.call('ask_free', { prompt: 'x' })), /set unlimited quota/);
+  await lim.stop();
 });
 
 test('EZKIELYNA_FREE_API_KEY wins over EZKIELYNA_API_KEY', async () => {
@@ -326,6 +341,13 @@ test('free_quota reads the quota endpoint with the key', async () => {
   assert.match(t, /Shared monthly budget: sisa \/ left 4,000,000,000 .*\(20\.0%\)/);
   assert.match(t, /This MCP session: 150 token \(100 in \+ 50 out\), 1\/100/);
   await mcp.stop();
+  const flat = await initialized({ EZKIELYNA_API_KEY: FLAT_KEY });
+  const f = textOf(await flat.call('free_quota', {}));
+  assert.match(f, /Access: aktif \/ active \(total top up \$12\.5\)/);
+  assert.match(f, /Today: sisa \/ left 27,000,000 terpakai \/ used 3,000,000 dari \/ of 30,000,000 token \(10\.0%\), reset 2026-12-13 00:00 WIB/);
+  assert.match(f, /Shared monthly budget: sisa \/ left 4,750,000,000 .*\(5\.0%\), reset 2027-01-01 00:00 WIB/);
+  assert.doesNotMatch(f, /paused until the reset/);
+  await flat.stop();
   const alt = await initialized({ EZKIELYNA_API_KEY: SHAPE_KEY });
   const a = textOf(await alt.call('free_quota', {}));
   assert.match(a, /BELUM \/ NOT YET: butuh top up minimal \$3 \(sekarang \/ now \$1\.5\)/);
