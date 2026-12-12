@@ -1,0 +1,49 @@
+{
+  "name": "ezkielyna-free-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for the six free :free AI models of the Ezkielyna API: ask, compare 2-3 models, list them, check the free quota",
+  "mcpName": "io.github.EzkielynaGroup/ezkielyna-free-mcp",
+  "type": "module",
+  "bin": {
+    "ezkielyna-free-mcp": "ezkielyna-free-mcp.mjs"
+  },
+  "files": [
+    "ezkielyna-free-mcp.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/mcp.test.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "free-llm",
+    "free-ai",
+    "free-models",
+    "gpt-oss",
+    "qwen3",
+    "nemotron",
+    "gemma",
+    "openai-compatible",
+    "claude-code",
+    "claude-desktop",
+    "cursor",
+    "opencode",
+    "indonesia"
+  ],
+  "author": "Ezekiel Lieberhart (Ezkielyna)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EzkielynaGroup/ezkielyna-free-mcp.git"
+  },
+  "homepage": "https://github.com/EzkielynaGroup/ezkielyna-free-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/EzkielynaGroup/ezkielyna-free-mcp/issues"
+  }
+}

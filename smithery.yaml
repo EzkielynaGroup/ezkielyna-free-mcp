@@ -1,0 +1,37 @@
+# Smithery configuration for a local stdio server started with npx.
+# Docs: https://smithery.ai/docs (Smithery now also distributes local servers as MCPB bundles; this file keeps the
+# classic stdio launch description that Smithery and other directories read).
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    required:
+      - ezkielynaApiKey
+    properties:
+      ezkielynaApiKey:
+        type: string
+        description: Ezkielyna API key in the "Free Models" group (create it at api.ezkielyna.store > API Keys; the account must have topped up at least $3).
+      maxCalls:
+        type: integer
+        default: 100
+        minimum: 1
+        description: Model calls per session (compare_free counts one per model).
+      maxTokens:
+        type: integer
+        default: 4096
+        minimum: 1
+        description: Upper limit for max_tokens.
+  commandFunction: |-
+    (config) => ({
+      command: 'npx',
+      args: ['-y', 'ezkielyna-free-mcp'],
+      env: {
+        EZKIELYNA_API_KEY: config.ezkielynaApiKey,
+        EZKIELYNA_FREE_MAX_CALLS: String(config.maxCalls ?? 100),
+        EZKIELYNA_MAX_TOKENS: String(config.maxTokens ?? 4096)
+      }
+    })
+  exampleConfig:
+    ezkielynaApiKey: "sk-..."
+    maxCalls: 100
+    maxTokens: 4096

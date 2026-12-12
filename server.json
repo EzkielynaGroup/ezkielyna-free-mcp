@@ -1,0 +1,43 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.EzkielynaGroup/ezkielyna-free-mcp",
+  "title": "Ezkielyna Free Models",
+  "description": "Six free AI models (gpt-oss, Qwen3, Nemotron, Gemma): ask, compare, list, check daily quota.",
+  "repository": {
+    "url": "https://github.com/EzkielynaGroup/ezkielyna-free-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://ezkielyna.store/free-models",
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "ezkielyna-free-mcp",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "EZKIELYNA_API_KEY",
+          "description": "Ezkielyna API key in the Free Models group (account topped up >= $3)",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "EZKIELYNA_FREE_MAX_CALLS",
+          "description": "Model calls per session (default 100)",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "EZKIELYNA_MAX_TOKENS",
+          "description": "Upper limit for max_tokens (default 4096)",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
