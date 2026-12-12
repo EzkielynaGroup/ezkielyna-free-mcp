@@ -51,6 +51,7 @@ before(async () => {
         global: { used: 1000000000, limit: 5000000000, reset_at: '2027-01-01T00:00:00+07:00' },
       });
     }
+    if (req.url === '/quota-401') return json(res, 401, { error: 'login required' });
     if (req.url === '/v1/models') {
       const ids = key === PAID_GROUP_KEY ? ['deepseek-v4.1-flash'] : [...FREE_IDS.slice(0, 5), 'other-model'];
       return json(res, 200, { object: 'list', data: ids.map(id => ({ id, object: 'model' })) });
@@ -260,7 +261,7 @@ test('session cap counts each model call and is checked before sending', async (
 test('gateway errors become clear Free Models messages; refused calls give the slot back', async () => {
   const mcp = await initialized({ EZKIELYNA_FREE_MAX_CALLS: '1' });
   const cases = [
-    ['rate', /20 requests per minute/],
+    ['rate', /per-minute limit\): wait a minute/],
     ['daily', /Kuota Free Models harian habis.*resets at 00:00 WIB/s],
     ['topup', /Free Models butuh top up minimal \$3.*at least \$3/s],
     ['budget', /shared monthly budget may be used up/],
@@ -347,6 +348,13 @@ test('free_quota falls back to limits, session usage and quota headers when the 
   const paused = await initialized({ EZKIELYNA_API_KEY: PAUSED_KEY });
   assert.match(textOf(await paused.call('free_quota', {})), /refused this key for the quota check/);
   await paused.stop();
+  // The quota endpoint refuses API keys (401) but the key itself works: neutral fallback, no "wrong key" text.
+  const ok = await initialized({ EZKIELYNA_FREE_QUOTA_URL: `${base}/quota-401` });
+  const t2 = textOf(await ok.call('free_quota', {}));
+  assert.match(t2, /could not be read from the API/);
+  assert.doesNotMatch(t2, /refused this key|wrong key/);
+  assert.ok(seen.some(s => s.url === '/quota-401'));
+  await ok.stop();
 });
 
 test('missing key and unreachable gateway give setup help instead of crashing', async () => {

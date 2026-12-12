@@ -32,7 +32,7 @@ Example (in Claude Code): *"Ask qwen3-235b:free and gpt-oss-120b:free to write a
 3. **Limits:**
    - 30M tokens per account per day (input + output), reset at 00:00 WIB;
    - a shared budget of 5B tokens per month for all users together, reset on the 1st (when it runs out, Free Models pause until the reset);
-   - 20 requests per minute.
+   - a per-minute request limit.
 4. **Node.js 18+** (`node -v`). Get the LTS from [nodejs.org](https://nodejs.org).
 
 `list_free_models` works without a key, so you can look first. The live quota is shown in the console at [api.ezkielyna.store/wallet#free-models](https://api.ezkielyna.store/wallet#free-models).
@@ -127,7 +127,7 @@ Add `--scope user` to make it available in every project. Check with `claude mcp
 - The session cap is checked **before** anything is sent. Calls the gateway clearly refused (quota used up, rate limit, wrong key) give their slot back.
 - Prompts are limited to 100,000 characters; answers longer than 60,000 characters (20,000 per model in `compare_free`) are truncated.
 - No files are read or written. Every request has a timeout.
-- When the gateway refuses a call, the tool says why in plain words: daily quota used up (back at 00:00 WIB), account below the $3 top-up, key not in the Free Models group, shared budget used up, or the 20-per-minute rate limit.
+- When the gateway refuses a call, the tool says why in plain words: daily quota used up (back at 00:00 WIB), account below the $3 top-up, key not in the Free Models group, shared budget used up, or the per-minute request limit.
 - If the quota endpoint cannot be read, `free_quota` says so, shows the limits and this session's usage, and links to the console page. It never guesses a number.
 
 ## FAQ
@@ -181,7 +181,7 @@ Contoh (di Claude Code): *"Minta qwen3-235b:free dan gpt-oss-120b:free menulis d
 3. **Batas:**
    - 30 juta token per akun per hari (input + output), reset 00:00 WIB;
    - anggaran bersama 5 miliar token per bulan untuk semua pengguna, reset tanggal 1 (jika habis, Free Models berhenti sampai reset);
-   - 20 request per menit.
+   - batas jumlah request per menit.
 4. **Node.js 18+**. Cukup satu file, tanpa `npm install`.
 
 ### Tool
@@ -210,7 +210,7 @@ Claude Desktop, Cursor dan OpenCode: pakai contoh JSON di bagian Inggris di atas
 - `EZKIELYNA_FREE_MAX_CALLS` (default 100): batas panggilan model per sesi, dicek **sebelum** permintaan dikirim. Mulai ulang aplikasi untuk mereset.
 - `EZKIELYNA_MAX_TOKENS` (default 4096): batas atas `max_tokens`.
 - Key tidak pernah ditampilkan di jawaban maupun log. Tidak ada file yang dibaca atau ditulis.
-- Jika gateway menolak, tool menjelaskan sebabnya: kuota harian habis (aktif lagi 00:00 WIB), akun belum top up $3, key bukan grup Free Models, anggaran bersama habis, atau batas 20 request per menit.
+- Jika gateway menolak, tool menjelaskan sebabnya: kuota harian habis (aktif lagi 00:00 WIB), akun belum top up $3, key bukan grup Free Models, anggaran bersama habis, atau batas request per menit.
 
 ### Tanya jawab
 

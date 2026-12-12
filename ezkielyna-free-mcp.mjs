@@ -27,7 +27,6 @@ const INFO_URL = 'https://ezkielyna.store/free-models' + UTM;
 const DAILY_LIMIT = 30_000_000; // tokens per account per day, reset 00:00 WIB (UTC+7)
 const GLOBAL_LIMIT = 5_000_000_000; // tokens per month for all users together, reset on the 1st
 const MIN_TOPUP_USD = 3;
-const RATE_PER_MIN = 20;
 
 const MODELS = [
   { id: 'gpt-oss-120b:free', name: 'gpt-oss 120B', by: 'OpenAI (open-weight)', note: 'General purpose and coding; the default. Reasons briefly before answering (effort low).' },
@@ -317,7 +316,7 @@ async function listFreeModels() {
     ...rows,
     '',
     `Batas / Limits: ${fmtTokens(DAILY_LIMIT)} token per akun per hari (reset 00:00 WIB), anggaran bersama ${fmtTokens(GLOBAL_LIMIT)} token per bulan (reset tanggal 1), `
-      + `${RATE_PER_MIN} request per menit. / ${fmtTokens(DAILY_LIMIT)} tokens per account per day, a shared ${fmtTokens(GLOBAL_LIMIT)}-token monthly budget, ${RATE_PER_MIN} requests per minute.`,
+      + 'plus batas jumlah request per menit. / ' + `${fmtTokens(DAILY_LIMIT)} tokens per account per day, a shared ${fmtTokens(GLOBAL_LIMIT)}-token monthly budget, plus a per-minute request limit.`,
     `Syarat / Access: akun yang pernah top up minimal $${MIN_TOPUP_USD} (total), lalu key grup "Free Models". / Accounts with at least $${MIN_TOPUP_USD} topped up in total, using a key in the "Free Models" group.`,
     `Info: ${INFO_URL} | Kuota di console / quota page: ${FREE_PAGE_URL}`,
   ];
@@ -396,7 +395,7 @@ async function freeQuota() {
     if (q.global) lines.push(`- Anggaran bersama bulan ini / Shared monthly budget: ${fmtBucket(q.global, GLOBAL_LIMIT)}${q.global.reset ? `, reset ${q.global.reset}` : ', reset tanggal 1 / on the 1st'}`
       + (q.global.paused ? ' (HABIS: Free Models berhenti sampai reset / used up: paused until the reset)' : ''));
   } else {
-    if (got.status === 401 || got.status === 403) {
+    if ((got.status === 401 || got.status === 403) && await keyRefused()) {
       lines.push(`Gateway menolak key ini untuk cek kuota (HTTP ${got.status}). Key salah, ATAU key Free Models sedang dinonaktifkan karena kuota harian habis (aktif lagi 00:00 WIB) atau akun belum top up $${MIN_TOPUP_USD}. `
         + `/ The gateway refused this key for the quota check: a wrong key, or the Free Models key is paused because today's quota is used up (back at 00:00 WIB) or the account has not topped up $${MIN_TOPUP_USD}.`);
     } else {
@@ -412,6 +411,19 @@ async function freeQuota() {
   lines.push('', `Sesi MCP ini / This MCP session: ${fmtInt(sessionTokens.total)} token (${fmtInt(sessionTokens.prompt)} in + ${fmtInt(sessionTokens.completion)} out), `
     + `${used}/${MAX_CALLS} panggilan / calls.`);
   return text(lines.join('\n'));
+}
+
+// True only when the gateway itself refuses the key (GET /v1/models answers 401). A quota endpoint that does not accept
+// API keys must not make a working key look wrong.
+async function keyRefused() {
+  try {
+    const r = await fetch(BASE_URL + '/models', {
+      headers: { Authorization: 'Bearer ' + API_KEY, 'User-Agent': 'ezkielyna-free-mcp/' + VERSION },
+      signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, 20000)),
+    });
+    await r.text().catch(() => '');
+    return r.status === 401;
+  } catch { return false; }
 }
 
 function fmtBucket(b, dfltLimit) {
@@ -508,7 +520,7 @@ function friendlyError(status, body) {
     return `Key ini bukan grup "Free Models", jadi tidak bisa memakai model :free. ${KEY_HOWTO}${tail}`;
   }
   if (status === 429) {
-    return `Terlalu banyak permintaan: batas ${RATE_PER_MIN} request per menit. Tunggu sekitar 1 menit lalu coba lagi. / Rate limit (${RATE_PER_MIN} requests per minute): wait a minute and retry.${tail}`;
+    return `Terlalu banyak permintaan dalam waktu singkat (batas request per menit Free Models). Tunggu sekitar 1 menit lalu coba lagi. / Too many requests in a short time (Free Models per-minute limit): wait a minute and retry.${tail}`;
   }
   if (status === 402 || /insufficient|余额|额度|balance|saldo/.test(all)) {
     return `Gateway meminta saldo untuk permintaan ini. Free Models seharusnya gratis untuk akun yang pernah top up $${MIN_TOPUP_USD}; pastikan key ada di grup "Free Models". `
